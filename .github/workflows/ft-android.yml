@@ -18,30 +18,65 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
-      - name: Apply patch
-        continue-on-error: true
+      - name: Inspect repository structure
+        run: |
+          pwd
+          ls -la
+          find . -maxdepth 3 -name "gradlew" -o -name "build.gradle*" -o -name "settings.gradle*"
+
+      - name: Apply ft-android.patch
         run: |
           if [ -f ft-android.patch ]; then
-            git apply ft-android.patch
+            echo "Aplicando ft-android.patch..."
+            git apply --check ft-android.patch && git apply ft-android.patch || git apply --reject --whitespace=fix ft-android.patch || true
           else
-            echo "Nenhum arquivo .patch encontrado, pulando aplicação."
+            echo "ft-android.patch não encontrado na raiz."
           fi
 
-      - name: Build com Gradle
+      - name: Build debug APK
+        id: gradle_build
         run: |
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon
+          GRADLEW_PATH=""
+          if [ -f "./gradlew" ]; then
+            GRADLEW_PATH="./gradlew"
           else
-            ls -la
-            echo "gradlew não encontrado. Verifique se o projeto foi extraído."
+            GRADLEW_PATH="$(find . -maxdepth 3 -name gradlew | head -n 1 || true)"
           fi
+
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "ERRO: gradlew não encontrado no repositório."
+            exit 1
+          fi
+
+          GRADLE_DIR="$(dirname "$GRADLEW_PATH")"
+          chmod +x "$GRADLEW_PATH"
+          (
+            cd "$GRADLE_DIR"
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          ) 2>&1 | tee "$GITHUB_WORKSPACE/gradle-build.log"
+
+      - name: List generated APKs
+        if: always()
+        run: |
+          echo "Procurando APKs gerados..."
+          find . -type f -name "*.apk" -print || true
 
       - name: Upload APK artifact
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ft-android-debug-apk
-          path: "**/build/outputs/apk/debug/*.apk"
-          if-no-files-found: warn
+          path: |
+            **/build/outputs/apk/debug/*.apk
+            **/*.apk
+          if-no-files-found: ignore
+
+      - name: Upload build log for diagnosis
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ft-android-build-log
+          path: gradle-build.log
+          if-no-files-found: ignore
