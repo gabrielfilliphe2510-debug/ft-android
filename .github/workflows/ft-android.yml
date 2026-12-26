@@ -1,0 +1,47 @@
+name: Build ft-android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  apply-patch-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply ft-android.patch
+        run: |
+          set -euo pipefail
+          if [ ! -f ft-android.patch ]; then
+            echo "Erro: ft-android.patch nao encontrado."
+            exit 1
+          fi
+          git apply --check ft-android.patch
+          git apply ft-android.patch
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build Android project
+        run: |
+          set -euo pipefail
+          if [ ! -f gradlew ]; then
+            echo "gradlew nao encontrado; nada para compilar."
+            exit 0
+          fi
+          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
+            echo "settings.gradle(.kts) nao encontrado; nada para compilar."
+            exit 0
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
