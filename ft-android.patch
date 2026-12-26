@@ -1,0 +1,152 @@
+diff --git a/crates/starling-account/src/lib.rs b/crates/starling-account/src/lib.rs
+index fa9ad16..9ca3c36 100644
+--- a/crates/starling-account/src/lib.rs
++++ b/crates/starling-account/src/lib.rs
+@@ -58,7 +58,10 @@ fn account_lock() -> std::sync::MutexGuard<'static, ()> {
+ }
+ 
+ /// Starling's Azure app (a public client: its ID is no secret).
+-pub const CLIENT_ID: &str = "f2719b6f-5617-4631-b2d7-a21defa191fc";
++pub const CLIENT_ID: &str = match option_env!("FT_MSA_CLIENT_ID") {
++    Some(id) => id,
++    None => "",
++};
+ /// The only scopes the app was approved for.
+ const SCOPE: &str = "XboxLive.signin offline_access";
+ const SIGN_IN_AGAIN: &str = "Your Microsoft sign-in expired. Sign in again.";
+@@ -70,7 +73,7 @@ const RENEW_BEFORE: u64 = 3600;
+ pub fn client_id() -> Option<String> {
+     match std::env::var("STARLING_MSA_CLIENT_ID") {
+         Ok(id) => Some(id.trim().to_owned()).filter(|id| !id.is_empty()),
+-        Err(_) => Some(CLIENT_ID.to_owned()),
++        Err(_) => Some(CLIENT_ID.to_owned()).filter(|id| !id.is_empty()),
+     }
+ }
+ 
+diff --git a/crates/sunrise-client-gameplay/src/game/starling/update_offer.rs b/crates/sunrise-client-gameplay/src/game/starling/update_offer.rs
+index 8eb0c50..e3ac375 100644
+--- a/crates/sunrise-client-gameplay/src/game/starling/update_offer.rs
++++ b/crates/sunrise-client-gameplay/src/game/starling/update_offer.rs
+@@ -93,7 +93,7 @@ fn check(current: &str) -> Result<Option<Release>, String> {
+             Err(e) => errors.push(format!("{repository}: {e}")),
+         }
+     }
+-    if errors.len() == releases::REPOSITORIES.len() {
++    if !errors.is_empty() && errors.len() == releases::REPOSITORIES.len() {
+         return Err(errors.join("; "));
+     }
+     Ok(releases::newest(found))
+diff --git a/crates/sunrise-client/src/ha_launcher/catalog.rs b/crates/sunrise-client/src/ha_launcher/catalog.rs
+index f2178a2..7f46f1f 100644
+--- a/crates/sunrise-client/src/ha_launcher/catalog.rs
++++ b/crates/sunrise-client/src/ha_launcher/catalog.rs
+@@ -40,7 +40,10 @@ fn native_mods_load() -> bool {
+ 
+ /// Temporary dev registration published as Minecraft Nintendo Switch by PrismarineJS.
+ /// Account tokens and client secrets are never bundled.
+-pub const MICROSOFT_CLIENT_ID: &str = "00000000441cc96b";
++pub const MICROSOFT_CLIENT_ID: &str = match option_env!("FT_MSA_CLIENT_ID") {
++    Some(id) => id,
++    None => "",
++};
+ 
+ /// Minecraft player names are at most 16 UTF-16 units; a longer name fails the
+ /// integrated-server handshake with only a generic disconnect.
+diff --git a/crates/sunrise-client/src/starling_releases.rs b/crates/sunrise-client/src/starling_releases.rs
+index dcf76fd..c866a54 100644
+--- a/crates/sunrise-client/src/starling_releases.rs
++++ b/crates/sunrise-client/src/starling_releases.rs
+@@ -20,7 +20,7 @@ pub const APK_PREFIX: &str = if starling_account::OFFLINE {
+ };
+ 
+ /// The repositories, as GitHub's API names them, the organisation's first.
+-pub const REPOSITORIES: [&str; 2] = ["starling-client/starling", "JuanLuci/starling"];
++pub const REPOSITORIES: [&str; 0] = [];
+ 
+ /// A repository's latest release, as GitHub's API serves it.
+ pub fn latest_url(repository: &str) -> String {
+@@ -121,7 +121,7 @@ pub fn newest(updates: impl IntoIterator<Item = Update>) -> Option<Update> {
+ 
+ /// Where Starling's own build service is: a file on the organisation's protected branch, so the
+ /// service can move without an update.
+-pub const BUILD_SERVER_URL: &str = "https://raw.githubusercontent.com/starling-client/starling/starling/packaging/android/build-server.txt";
++pub const BUILD_SERVER_URL: &str = "https://invalid.invalid/build-server.txt";
+ 
+ /// `text` as a build server's address, when it is one: HTTPS to a host, maybe with a port, and
+ /// nothing else (no account, path or query to hide where it really goes).
+diff --git a/crates/sunrise-theme/src/lib.rs b/crates/sunrise-theme/src/lib.rs
+index 66ef790..0eafd4b 100644
+--- a/crates/sunrise-theme/src/lib.rs
++++ b/crates/sunrise-theme/src/lib.rs
+@@ -367,16 +367,16 @@ pub const LIGHT: Palette = Palette {
+ };
+ 
+ pub const DARK: Palette = Palette {
+-    page: 0x0d0e13,
+-    plate_soft: 0x181a22,
+-    plate: 0x20222c,
+-    surface: 0x16181f,
+-    rule: 0x24262f,
+-    ink: 0xecedf3,
+-    ink_soft: 0xc5c7d1,
+-    muted: 0x8b8f9c,
+-    accent: 0x9a86ff,
+-    on_accent: 0x0d0e13,
++    page: 0x160f29,
++    plate_soft: 0x2c2150,
++    plate: 0x34275c,
++    surface: 0x241a40,
++    rule: 0x4a3f70,
++    ink: 0xf4f0ff,
++    ink_soft: 0xddd6f3,
++    muted: 0xbdb3da,
++    accent: 0xffc928,
++    on_accent: 0x1c1430,
+     danger: 0xf07a68,
+     success: 0x45c27a,
+     dark: true,
+diff --git a/packaging/android/build_apk.py b/packaging/android/build_apk.py
+index b9dad7c..9b6f3f8 100644
+--- a/packaging/android/build_apk.py
++++ b/packaging/android/build_apk.py
+@@ -35,8 +35,8 @@ from pathlib import Path
+ ROOT = Path(__file__).resolve().parents[2]
+ HERE = Path(__file__).resolve().parent
+ 
+-APPLICATION_ID = "io.github.juanluci.starling"
+-LABEL = "Starling"
++APPLICATION_ID = "br.ftandroid"
++LABEL = "FT Android"
+ # --dev and --preview: an app of its own, installed beside the release (which a build signed with
+ # another key cannot install over), with its own folder (StarlingActivity.sharedFolder: StarlingDev,
+ # StarlingPreview) and its own sign-in and game files. Preview is what starling-client/starling's
+diff --git a/packaging/android/res/drawable/ft_icone_frente.xml b/packaging/android/res/drawable/ft_icone_frente.xml
+new file mode 100644
+index 0000000..a4f5cda
+--- /dev/null
++++ b/packaging/android/res/drawable/ft_icone_frente.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
++  <path android:fillColor="#FFC928" android:pathData="M32,36H52V44H41V50H50V58H41V72H32ZM54,36H77V44H70V72H61V44H54Z"/>
++</vector>
+diff --git a/packaging/android/res/mipmap-anydpi-v26/ic_launcher.xml b/packaging/android/res/mipmap-anydpi-v26/ic_launcher.xml
+index 84df209..db1702c 100644
+--- a/packaging/android/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/packaging/android/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+     <background android:drawable="@color/ic_launcher_background"/>
+-    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
++    <foreground android:drawable="@drawable/ft_icone_frente"/>
+ </adaptive-icon>
+diff --git a/packaging/android/res/values/ic_launcher_background.xml b/packaging/android/res/values/ic_launcher_background.xml
+index 8d4346d..8d8d6ca 100644
+--- a/packaging/android/res/values/ic_launcher_background.xml
++++ b/packaging/android/res/values/ic_launcher_background.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <color name="ic_launcher_background">#0B1020</color>
++    <color name="ic_launcher_background">#241A40</color>
+ </resources>
